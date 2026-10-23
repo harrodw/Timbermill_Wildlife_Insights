@@ -188,17 +188,17 @@ set_max <- quantile(sunr_tm$Set.Time, 0.975) / 60
 acvty_dat <- ahdrift_dat_common |> 
   mutate(Hour = hour(Time.Start)) |> 
   count(Common.Name, 
-        # Plot.Type.Name, 
+        Plot.Type.Name,
         Hour, name = "Hour.Detections") |>
   complete(
     Common.Name = common_sp, 
-    # Plot.Type.Name = plt_typ,
+    Plot.Type.Name = plt_typ,
     Hour = 0:23, 
     fill = list(Hour.Detections = 0)
   ) |> 
   mutate(Hour.Detections = replace_na(Hour.Detections, 0)) |> 
   group_by(
-    # Plot.Type.Name,
+    Plot.Type.Name,
     Common.Name
   ) |> 
   mutate(
@@ -208,7 +208,7 @@ acvty_dat <- ahdrift_dat_common |>
   ungroup() |> 
   arrange(
     Common.Name, 
-    # Plot.Type.Name, 
+    Plot.Type.Name,
     Hour
   ) |> 
   # Rename Classes
@@ -237,7 +237,7 @@ acvty_plt <- acvty_dat |>
   mutate(Common.Name = fct_inorder(Common.Name)) |>
   ggplot(aes(x = Hour, y = Prop.Detections)) +
   # Detection Data
-  geom_smooth(aes(color = Class), span = 0.35, se = FALSE, linewidth = 1) +
+  geom_smooth(aes(color = Plot.Type.Name), span = 0.35, se = FALSE, linewidth = 1) +
   # geom_point(aes(color = "Relitive Animal Activity"),size = 1.5) +
   # Sunrise Lines
   geom_vline(aes(xintercept = rise_mode, color = "Sunrise"), 
@@ -254,12 +254,32 @@ acvty_plt <- acvty_dat |>
   geom_vline(aes(xintercept = set_max, color = "Sunset"), 
              linewidth = 0.5, alpha = 0.5, linetype = "dashed") +
   # Legend
+  # scale_color_manual(
+  #   name = "", 
+  #   values = c(
+  #     "Sunrise" = "goldenrod", "Sunset" = "orangered4", 
+  #              "Mammals" = "tan4", "Reptiles" = "springgreen4", "Amphibians" = "blue2" 
+  # )) +
+  # Legend
   scale_color_manual(
     name = "", 
+    breaks = c(
+      "Interior Forest", 
+      "Reference Edge", 
+      "Turbine Edge", 
+      "Turbine Opening", 
+      "Sunrise", 
+      "Sunset"
+    ),
     values = c(
-      "Sunrise" = "goldenrod", "Sunset" = "orangered4", 
-               "Mammals" = "tan4", "Reptiles" = "springgreen4", "Amphibians" = "blue2" 
-  )) +
+      "Sunrise" = "goldenrod", 
+      "Sunset" = "orangered4", 
+      "Interior Forest" = "forestgreen", 
+      "Reference Edge" = "goldenrod3", 
+      "Turbine Edge" = "violetred4", 
+      "Turbine Opening" = "darkorchid4"
+    )
+  ) +
   # Other Formating
   theme_classic() +
   scale_x_continuous(breaks = seq(0, 23, by = 4)) +
@@ -280,7 +300,7 @@ acvty_plt
 
 # Save the plot as a png
 ggsave(plot = acvty_plt,
-       path(fig_dir, "ahdrift_activity_curves.png"),
+       path(fig_dir, "ahdrift_activity_curves_plot_type.png"),
        width = 200,
        height = 175,
        units = "mm",

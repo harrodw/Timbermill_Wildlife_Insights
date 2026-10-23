@@ -37,7 +37,7 @@ camtrap_dat <- camtrap_dat_raw |>
 
 # View
 glimpse(camtrap_dat)
-camtrap_dat |> count(Common.Name, Plot.Type.Name)
+camtrap_dat |> count(Common.Name, Plot.Name)
 
 # List of species 
 sp_ls <- camtrap_dat |> 
@@ -70,8 +70,8 @@ wind_pal <- c(
 
 # Caculate effort
 camtrap_efft <-  camtrap_dat |>
-  distinct(Plot.ID, Plot.Type.Name, Date) |> 
-  count(Plot.Type.Name) |> 
+  distinct(Plot.ID, Plot.Name, Date) |> 
+  count(Plot.Name) |> 
   rename(Effort = n)
 # View
 camtrap_efft |> print(n = Inf)
@@ -79,10 +79,10 @@ camtrap_efft |> print(n = Inf)
 # Prep the data 
 camtrap_dat_efft <- camtrap_dat |> 
   filter(Common.Name %in% sp_ls) |> 
-  count(Common.Name, Plot.Type.Name) |> 
+  count(Common.Name, Plot.Name) |> 
   rename(Count = n) |> 
   distinct() |> 
-  left_join(camtrap_efft,  by = "Plot.Type.Name") |> 
+  left_join(camtrap_efft,  by = "Plot.Name") |> 
   mutate(Effort.Count = 100*Count / Effort) |> 
   mutate(Common.Name = fct_reorder(Common.Name, Effort.Count, .fun = sum)) 
 # View
@@ -170,9 +170,6 @@ sunr_tm <- getSunlightTimes(
   
 # View
 glimpse(sunr_tm)
-sunr_tm |> 
-  ggplot(aes(x = Rise.Time)) +
-  geom_histogram()
 
 # Take summary stats (In hours)
 rise_mode <- mean(sunr_tm$Rise.Time) / 60
@@ -186,18 +183,18 @@ set_max <- quantile(sunr_tm$Set.Time, 0.975) / 60
 acvty_dat <- camtrap_dat_common |> 
   mutate(Hour = hour(Time.Start)) |> 
   count(Common.Name, 
-        # Plot.Name, 
+        Plot.Name,
         Hour, name = "Hour.Detections") |>
   complete(
     Common.Name = common_sp, 
-    # Plot.Name = plt_typ,
+    Plot.Name = plt_typ,
     Hour = 0:23, 
     fill = list(Hour.Detections = 0)
     ) |> 
   mutate(Hour.Detections = replace_na(Hour.Detections, 0)) |> 
   group_by(
-    # Plot.Name,
-    Common.Name
+    Common.Name,
+    Plot.Name
     ) |> 
   mutate(
     Total.Detections = sum(Hour.Detections),
@@ -206,14 +203,14 @@ acvty_dat <- camtrap_dat_common |>
   ungroup() |> 
   arrange(
     Common.Name, 
-    # Plot.Name, 
+    Plot.Name,
     Hour
     )
 
-
 # View again
 glimpse(acvty_dat)
-count(acvty_dat, Common.Name)
+acvty_dat |> count(Common.Name, Plot.Name) |> print(n = Inf)
+acvty_dat |> filter(Common.Name == "White-tailed Deer") |> print(n = Inf)
 
 # Make the Plot
 acvty_plt <- acvty_dat |> 
@@ -233,12 +230,27 @@ acvty_plt <- acvty_dat |>
   geom_vline(aes(xintercept = set_max, color = "Sunset"), 
              linewidth = 0.5, alpha = 0.5, linetype = "dashed") +
   # Detection Data
-  geom_smooth(aes(color = "Relitive Animal Activity"), span = 0.35, se = FALSE, linewidth = 1) +
+  geom_smooth(aes(color = Plot.Name), span = 0.35, se = FALSE, linewidth = 1, alpha = 0.8) +
   # geom_point(aes(color = "Relitive Animal Activity"),size = 1.5) +
   # Legend
   scale_color_manual(
     name = "", 
-    values = c("Sunrise" = "goldenrod", "Sunset" = "orangered4", "Relitive Animal Activity" = "black")
+    breaks = c(
+      "Interior Forest", 
+      "Reference Edge", 
+      "Turbine Edge", 
+      "Turbine Opening", 
+      "Sunrise", 
+      "Sunset"
+    ),
+    values = c(
+      "Sunrise" = "goldenrod", 
+      "Sunset" = "orangered4", 
+      "Interior Forest" = "forestgreen", 
+      "Reference Edge" = "goldenrod3", 
+      "Turbine Edge" = "violetred4", 
+      "Turbine Opening" = "darkorchid4"
+    )
   ) +
   # Other Formating
   theme_classic() +
@@ -261,7 +273,7 @@ acvty_plt
 
 # Save the plot as a png
 ggsave(plot = acvty_plt,
-       path(fig_dir, "mammal_activity_curves.png"),
+       path(fig_dir, "mammal_activity_curves_plot_type.png"),
        width = 200,
        height = 175,
        units = "mm",
