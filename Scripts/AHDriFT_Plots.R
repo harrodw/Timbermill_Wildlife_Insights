@@ -1,5 +1,5 @@
 # ################################################################################
-# Title: AHDriFT Data Cleaning
+# Title: AHDriFT Data Visualization
 # Wildlife Insights Data Processing workflow, Script _ of _
 # Author: Will Harrod
 # Date Created: 2026-09-22
@@ -18,7 +18,7 @@ library(suncalc)
 rm(list = ls())
 
 # Set Working Directory
-wd <- "/home/will/NCSU/R_Code/Wildlife_Insights_Data_Management/Data"
+wd <- "/home/will/NCSU/R_Code/Timbermill_Wildlife_Insights/Data"
 
 # Directory for figures
 fig_dir <- "/home/will/NCSU/Figures"
@@ -53,6 +53,10 @@ sp_ls <- ahdrift_dat |>
   pull(Common.Name)
 # View
 sp_ls
+
+# Taxomic Groups
+rodents <- c()
+
 
 ################################################################################
 # 2) Plots ################################################################
