@@ -21,7 +21,7 @@ rm(list = ls())
 wd <- "/home/will/NCSU/R_Code/Timbermill_Wildlife_Insights/Data"
 
 # Directory for figures
-fig_dir <- "/home/will/NCSU/Figures"
+fig_dir <- "/home/will/NCSU/Figures_and_Images/Graphs"
 
 # View file names
 basename(dir_ls(wd))
@@ -33,6 +33,7 @@ glimpse(ahdrift_dat_raw)
 
 # Clean the data 
 ahdrift_dat <- ahdrift_dat_raw |> 
+  filter(Settings == "MC1S") |> 
   mutate(Plot.Type = str_sub(Plot.ID, start = 1, end = 2)) |> 
   mutate(Plot.Type.Name = case_when(
     Plot.Type == "IF" ~ "Interior Forest",
@@ -43,7 +44,7 @@ ahdrift_dat <- ahdrift_dat_raw |>
 
 # View
 glimpse(ahdrift_dat)
-ahdrift_dat |> count(Common.Name, Plot.Type.Name)
+ahdrift_dat |> count(Common.Name) |> print(n = Inf)
 
 # List of species 
 sp_ls <- ahdrift_dat |> 
@@ -53,10 +54,6 @@ sp_ls <- ahdrift_dat |>
   pull(Common.Name)
 # View
 sp_ls
-
-# Taxomic Groups
-rodents <- c()
-
 
 ################################################################################
 # 2) Plots ################################################################
@@ -69,6 +66,9 @@ wind_pal <- c(
   "Turbine Edge" = "violetred4",
   "Turbine Opening" = "darkorchid4"
 )
+
+# Rare species cutoff
+com_sp_thresh <- 1.5
 
 # 2.1) Species by Plot Type Scaled for effort----------------------------------------------------
 
@@ -87,14 +87,18 @@ ahdrift_dat_efft <- ahdrift_dat |>
   rename(Count = n) |> 
   distinct() |> 
   left_join(ahdrift_efft,  by = "Plot.Type.Name") |> 
-  mutate(Effort.Count = Count / Effort) |> 
-  mutate(Common.Name = fct_reorder(Common.Name, Effort.Count, .fun = sum)) 
+  mutate(Effort.Count = 100 * Count / Effort) |> 
+  mutate(Common.Name = fct_reorder(Common.Name, Effort.Count, .fun = sum)) |> 
+  group_by(Common.Name) |> 
+  mutate(Total.Effort.Count = sum(Effort.Count)) |> 
+  ungroup()
 # View
 glimpse(ahdrift_dat_efft)
 ahdrift_dat_efft |> select(Common.Name, Plot.Type.Name, Count) |> print(n = Inf)
 
-# Make the plot
-ahdrift_dat_efft_fig <- ahdrift_dat_efft |> 
+# Make the plot for common species
+ahdrift_dat_efft_fig_com <- ahdrift_dat_efft |> 
+  filter(Total.Effort.Count >= com_sp_thresh) |> 
   ggplot(aes(x = Common.Name, y = Effort.Count, fill = Plot.Type.Name)) +
   geom_col() +
   coord_flip() + 
@@ -102,20 +106,78 @@ ahdrift_dat_efft_fig <- ahdrift_dat_efft |>
   scale_color_manual(values = wind_pal) +
   scale_y_continuous() +
   theme_classic() +
-  labs(y = "Number of Detections per Trap Night") +
-  theme(axis.text.y = element_text(size = 10),
-        axis.title.y = element_blank(),
-        legend.title = element_blank()) 
-# View the plot
-ahdrift_dat_efft_fig
+  labs(y = "Detections per 100 Trap Nights") +
+  theme(
+    axis.text.y = element_text(size = 10),
+    axis.title.y = element_blank(),
+    legend.title = element_blank(),
+    legend.position = "none"
+  ) 
+
+
+# Make the plot for rare species
+ahdrift_dat_efft_fig_rar <- ahdrift_dat_efft |> 
+  filter(Total.Effort.Count < com_sp_thresh) |> 
+  ggplot(aes(x = Common.Name, y = Effort.Count, fill = Plot.Type.Name)) +
+  geom_col() +
+  coord_flip() + 
+  scale_fill_manual(values = wind_pal) +
+  scale_color_manual(values = wind_pal) +
+  scale_y_continuous() +
+  theme_classic() +
+  labs(y = "Detections per 100 Trap Nights") +
+  theme(
+    axis.text.y = element_text(size = 10),
+    axis.title.y = element_blank(),
+    legend.title = element_blank(),
+    legend.position = "none"
+        ) 
+
+# Make a plot to steal a legend from
+legend_fig <- ahdrift_dat_efft |> 
+  filter(Total.Effort.Count >= com_sp_thresh) |> 
+  ggplot(aes(x = Common.Name, y = Effort.Count, fill = Plot.Type.Name)) +
+  geom_col() +
+  coord_flip() + 
+  scale_fill_manual(values = wind_pal) +
+  scale_color_manual(values = wind_pal) +
+  scale_y_continuous() +
+  theme_classic() +
+  labs(y = "Detections per 100 Trap Nights") +
+  theme(
+    axis.text = element_text(size = 12),
+    axis.title = element_text(size = 12, face = "bold"),
+    legend.title = element_blank(),
+    legend.text = element_text(size = 12),
+    legend.position = "bottom",          
+    legend.box = "horizontal",
+    legend.key.spacing.x = unit(1, "cm")
+  ) 
+
+# extract the legend
+legend <- ggpubr::get_legend(legend_fig)
+
+# Combine the plots
+ahdrift_dat_efft_fig_cmb <- grid.arrange(
+  grobs = list(ahdrift_dat_efft_fig_com, ahdrift_dat_efft_fig_rar, legend),
+  layout_matrix = rbind(
+    c(1, 2),
+    c(3, 3)
+  ),
+  heights = c(10, 1)
+)
+
 
 # Save the plot as a png
-ggsave(plot = ahdrift_dat_efft_fig,
-       path(fig_dir, "ahdrift_effort_raw_count.png"),
-       width = 200,
-       height = 175,
-       units = "mm",
-       dpi = 300)
+ggsave(
+  plot = ahdrift_dat_efft_fig_cmb,
+  path(fig_dir, "ahdrift_effort_raw_count.png"),
+  width = 300,
+  height = 175,
+  units = "mm",
+  dpi = 300,
+  bg = "white"
+)
 
 # 2.2) Activity Curves by Species ---------------------------------------------
 

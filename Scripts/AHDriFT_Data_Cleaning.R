@@ -98,8 +98,7 @@ seqs |>
 seqs_lumped <- seqs |> 
   mutate(Common.Name = case_when(
     Common.Name == "Broadhead Skink" ~ "Plestiodon Species",
-    Common.Name == "Golden Mouse" ~ "Peromyscus or Ochrotomys Species",
-    Common.Name == "Peromyscus Species" ~ "Peromyscus or Ochrotomys Species",
+    Common.Name %in% c("Peromyscus Species", "Golden Mouse") ~ "Peromyscus or Ochrotomys Species",
     Genus == "Dryophytes" ~ "Tree Frog Species",
     Common.Name == "Frogs" ~ "Tree Frog Species",
     TRUE ~ Common.Name
@@ -132,16 +131,11 @@ seqs_common |>
 
 # List of species to remove
 drop_sp <- c(
-  # Optional: drop the hand caught mud snake
-  "Mud Snake",
-  # End optional
-  "Carolina Wren",
+  "Mud Snake",   # Optional: drop the hand caught mud snake
   "Woodrat or Rat or Mouse Species",
-  "Frogs",
   "Small Mammal",
   "Rodent",
   "Eulipotyphla Order",
-  "Frogs",
   "Bird",
   "American Black Bear",
   "Lizards and Snakes",

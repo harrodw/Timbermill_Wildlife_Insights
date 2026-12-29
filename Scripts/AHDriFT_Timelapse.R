@@ -48,7 +48,7 @@ final_tl_date <- ahdrift_dat_raw |>
   slice_tail(n = 1) |> 
   select(Plot.ID, Date) |> 
   pull(Date)
-final_tl_date
+final_tl1m_date
 
 # Clean the data 
 ahdrift_dat <- ahdrift_dat_raw |> 
@@ -62,7 +62,7 @@ ahdrift_dat <- ahdrift_dat_raw |>
   # OPTIONAL: Remove the 1 minute time-lapse detections as well as all deployments before
   # We fully switched to 5-minute time-lapse
   filter(
-    Date > ymd(final_tl_date)) |> 
+    Date > ymd(final_tl1m_date)) |>
   mutate(Settings.Name = case_when(
     Settings == "TL5M" ~ "5-Minute Time-Lapse",
     Settings == "MC1S" ~ "Motion Capture",
@@ -71,7 +71,20 @@ ahdrift_dat <- ahdrift_dat_raw |>
 
 # View
 glimpse(ahdrift_dat)
+
+# How many species?
+ahdrift_dat |> distinct(Common.Name) |> arrange(Common.Name) |> print(n = Inf)
 ahdrift_dat |> count(Common.Name, Settings.Name) |> print(n = Inf)
+
+# How many detections?
+ahdrift_dat |> filter(Common.Name != "No Detections") |> nrow()
+
+# How many days?
+ahdrift_dat |> 
+  filter(Settings == "MC1S") |>
+  distinct(Plot.ID, Date, Huts.Active) |> 
+  mutate(total.hut.nights = sum(Huts.Active)) |>
+  distinct(total.hut.nights)
 
 ################################################################################
 # 2) Comparison of species by settings ########################################

@@ -24,13 +24,13 @@ set.seed(27606)
 # 1.2) File directories (Change these for your device) -------------------------
 
 # Set Working Directory for csv's 
-wd <- "/home/will/NCSU/R_Code/Wildlife_Insights_Data_Management/Data"
+wd <- "/home/will/NCSU/R_Code/Timbermill_Wildlife_Insights/Data"
 
 # Directory for the model output
 mcmc_dir <- "/home/will/NCSU/Model_Outputs"
 
 # Directory for figures
-fig_dir <- "/home/will/NCSU/Figures"
+fig_dir <- "/home/will/NCSU/Figures_and_Images/Graphs"
 
 # Start Date for the bird surveys
 start_date <- ymd("2026-05-01")
@@ -45,13 +45,17 @@ ahdrift_dat_raw <- read_csv(path(wd, "ahdrift_data_cleaned.csv"))
 # View
 glimpse(ahdrift_dat_raw)
 
+# Pick a miniimun number of detections (same as the occupancy model)
+min_dct <- 
+
 # Clean the data for spOccupancy
 ahdrift_dat_spOcc <-  ahdrift_dat_raw |> 
+  filter(Settings == "MC1S") |> 
   # Clean the Species Names
   mutate(
     Common.Name = str_replace_all(Common.Name, " ", "."),
     Common.Name = str_replace_all(Common.Name, "-", "."),
-    Common.Name = str_replace_all(Common.Name, "'", ".")
+    Common.Name = str_replace_all(Common.Name, "'", "")
   ) |> 
   # Convert categorical variable to factors and scale numeric covs
   mutate(Plot.Type = str_sub(Plot.ID, start = 1, end = 2)) |> 
@@ -68,13 +72,10 @@ ahdrift_dat_spOcc <-  ahdrift_dat_raw |>
 glimpse(ahdrift_dat_spOcc)
 
 # List of species 
-sp_ls <- ahdrift_dat_spOcc |> 
-  filter(Common.Name != "No.Detections") |> 
-  distinct(Common.Name) |> 
-  arrange(Common.Name) |> 
-  pull(Common.Name)
+sp_ls <- read_csv("Data/spocc_sp_ls.csv") |> pull(Common.Name)
+
 # View
-sp_ls
+sp_ls 
 
 # Load the spOccupancy output back in
 ahdrift_occ_mod <- readRDS(path(mcmc_dir, "ahdrifft_occ_mod1.rds"))
@@ -85,111 +86,112 @@ summary(ahdrift_occ_mod)
 
 ################################################################################
 # 2) Model Diagnostics #########################################################
-################################################################################
-
-# 2.1) Preliminary diagnostics -------------------------------------------------
-
-# Traceplots 
-# plot(ahdrift_occ_mod, 'beta', density = FALSE)
-# plot(ahdrift_occ_mod, "alpha", density = FALSE)
-
-# 2.2) Goodness of fit stats by plot -------------------------------------------
-ahdrift_occ_out_plt <- ppcOcc(ahdrift_occ_mod, fit.stat = "freeman-tukey", group = 1) 
-
-# View
-summary(ahdrift_occ_out_plt)
-str(ahdrift_occ_out_plt)
-
-# Convert to a data frame
-ahdrift_occ_out_plt_tbl <- data.frame(
-  fit = ahdrift_occ_out_plt$fit.y,
-  fit.rep = ahdrift_occ_out_plt$fit.y.rep
-) |> 
-  tibble()
-
-# View
-glimpse(ahdrift_occ_out_plt_tbl)
-
-# Pivot Longer
-ahdrift_occ_out_plt_lng <- ahdrift_occ_out_plt_tbl |> 
-  pivot_longer(
-    cols = everything(),
-    names_to = c(".value", "species"),
-    names_pattern = "^(fit\\.rep|fit)\\.(\\d+)$"
-  ) %>%
-  mutate(
-    species = as.numeric(species),
-    rep.greater = fit.rep > fit
-  )
-# View
-glimpse(ahdrift_occ_out_plt_lng)
-
-# Visualize
-ahdrift_occ_out_plt_lng |> 
-  ggplot(aes(x = fit, y = fit.rep)) +
-  geom_abline(slope = 1, intercept = 0, color = "black", linewidth = 0.8) +
-  geom_point(aes(fill = rep.greater), shape = 21, color = "black", size = 2.5, alpha = 0.8) +
-  scale_fill_manual(
-    values = c("FALSE" = "lightskyblue1", "TRUE" = "lightsalmon"),
-    guide = "none" 
-  ) +
-  labs(
-    x = "True",
-    y = "Fit",
-    title = "Posterior Predictive Check by Plot"
-  ) +
-  theme_classic() 
-
-# Which plots contribute to the poor goodness of fit? 
-ahdrift_occ_out_fit_plt <- ahdrift_occ_out_plt$fit.y.rep.group.quants[3, , ] - ahdrift_occ_out_plt$fit.y.group.quants[3, , ]
-plot(ahdrift_occ_out_fit_plt, pch = 19, xlab = 'Site ID', ylab = 'Replicate - True Discrepancy')
-
-# 2.3 Repeat at the visit level ----------------------------------------------------
-ahdrift_occ_out_vst <- ppcOcc(ahdrift_occ_mod, fit.stat = "freeman-tukey", group = 2) 
-
-# View
-summary(ahdrift_occ_out_vst)
-str(ahdrift_occ_out_vst)
-
-# Convert to a data frame
-ahdrift_occ_out_vst_tbl <- data.frame(
-  fit = ahdrift_occ_out_vst$fit.y,
-  fit.rep = ahdrift_occ_out_vst$fit.y.rep
-) |> 
-  tibble()
-
-# View
-glimpse(ahdrift_occ_out_vst_tbl)
-
-# Pivot Longer
-ahdrift_occ_out_vst_lng <- ahdrift_occ_out_vst_tbl |> 
-  pivot_longer(
-    cols = everything(),
-    names_to = c(".value", "species"),
-    names_pattern = "^(fit\\.rep|fit)\\.(\\d+)$"
-  ) %>%
-  mutate(
-    species = as.numeric(species),
-    rep.greater = fit.rep > fit
-  )
-# View
-glimpse(ahdrift_occ_out_vst_lng)
-
-# Visualize
-ahdrift_occ_out_vst_lng |> 
-  ggplot(aes(x = fit, y = fit.rep)) +
-  geom_abline(slope = 1, intercept = 0, color = "black", linewidth = 0.8) +
-  geom_point(aes(fill = rep.greater), shape = 21, color = "black", size = 2.5, alpha = 0.8) +
-  scale_fill_manual(
-    values = c("FALSE" = "lightskyblue1", "TRUE" = "lightsalmon"),
-    guide = "none" 
-  ) +
-  labs(
-    x = "True",
-    y = "Fit",
-    title = "Posterior Predictive Check by replicate"
-  ) +
-  theme_classic() 
+# Comment out after the first time since these can take a while ################
+# ##############################################################################
+# 
+# # 2.1) Preliminary diagnostics -------------------------------------------------
+# 
+# # Traceplots 
+# # plot(ahdrift_occ_mod, 'beta', density = FALSE)
+# # plot(ahdrift_occ_mod, "alpha", density = FALSE)
+# 
+# # 2.2) Goodness of fit stats by plot -------------------------------------------
+# ahdrift_occ_out_plt <- ppcOcc(ahdrift_occ_mod, fit.stat = "freeman-tukey", group = 1) 
+# 
+# # View
+# summary(ahdrift_occ_out_plt)
+# str(ahdrift_occ_out_plt)
+# 
+# # Convert to a data frame
+# ahdrift_occ_out_plt_tbl <- data.frame(
+#   fit = ahdrift_occ_out_plt$fit.y,
+#   fit.rep = ahdrift_occ_out_plt$fit.y.rep
+# ) |> 
+#   tibble()
+# 
+# # View
+# glimpse(ahdrift_occ_out_plt_tbl)
+# 
+# # Pivot Longer
+# ahdrift_occ_out_plt_lng <- ahdrift_occ_out_plt_tbl |> 
+#   pivot_longer(
+#     cols = everything(),
+#     names_to = c(".value", "species"),
+#     names_pattern = "^(fit\\.rep|fit)\\.(\\d+)$"
+#   ) %>%
+#   mutate(
+#     species = as.numeric(species),
+#     rep.greater = fit.rep > fit
+#   )
+# # View
+# glimpse(ahdrift_occ_out_plt_lng)
+# 
+# # Visualize
+# # ahdrift_occ_out_plt_lng |> 
+# #   ggplot(aes(x = fit, y = fit.rep)) +
+# #   geom_abline(slope = 1, intercept = 0, color = "black", linewidth = 0.8) +
+# #   geom_point(aes(fill = rep.greater), shape = 21, color = "black", size = 2.5, alpha = 0.8) +
+# #   scale_fill_manual(
+# #     values = c("FALSE" = "lightskyblue1", "TRUE" = "lightsalmon"),
+# #     guide = "none" 
+# #   ) +
+# #   labs(
+# #     x = "True",
+# #     y = "Fit",
+# #     title = "Posterior Predictive Check by Plot"
+# #   ) +
+# #   theme_classic() 
+# 
+# # Which plots contribute to the poor goodness of fit? 
+# # ahdrift_occ_out_fit_plt <- ahdrift_occ_out_plt$fit.y.rep.group.quants[3, , ] - ahdrift_occ_out_plt$fit.y.group.quants[3, , ]
+# # plot(ahdrift_occ_out_fit_plt, pch = 19, xlab = 'Site ID', ylab = 'Replicate - True Discrepancy')
+# 
+# # 2.3 Repeat at the visit level ----------------------------------------------------
+# ahdrift_occ_out_vst <- ppcOcc(ahdrift_occ_mod, fit.stat = "freeman-tukey", group = 2) 
+# 
+# # View
+# summary(ahdrift_occ_out_vst)
+# str(ahdrift_occ_out_vst)
+# 
+# # Convert to a data frame
+# ahdrift_occ_out_vst_tbl <- data.frame(
+#   fit = ahdrift_occ_out_vst$fit.y,
+#   fit.rep = ahdrift_occ_out_vst$fit.y.rep
+# ) |> 
+#   tibble()
+# 
+# # View
+# glimpse(ahdrift_occ_out_vst_tbl)
+# 
+# # Pivot Longer
+# ahdrift_occ_out_vst_lng <- ahdrift_occ_out_vst_tbl |> 
+#   pivot_longer(
+#     cols = everything(),
+#     names_to = c(".value", "species"),
+#     names_pattern = "^(fit\\.rep|fit)\\.(\\d+)$"
+#   ) %>%
+#   mutate(
+#     species = as.numeric(species),
+#     rep.greater = fit.rep > fit
+#   )
+# # View
+# glimpse(ahdrift_occ_out_vst_lng)
+# 
+# # Visualize
+# ahdrift_occ_out_vst_lng |> 
+#   ggplot(aes(x = fit, y = fit.rep)) +
+#   geom_abline(slope = 1, intercept = 0, color = "black", linewidth = 0.8) +
+#   geom_point(aes(fill = rep.greater), shape = 21, color = "black", size = 2.5, alpha = 0.8) +
+#   scale_fill_manual(
+#     values = c("FALSE" = "lightskyblue1", "TRUE" = "lightsalmon"),
+#     guide = "none" 
+#   ) +
+#   labs(
+#     x = "True",
+#     y = "Fit",
+#     title = "Posterior Predictive Check by replicate"
+#   ) +
+#   theme_classic() 
 
 ################################################################################
 # 3) Predictions ###############################################################
@@ -318,7 +320,7 @@ ahdrift_occ_prob_pred_fig <- ahdrift_occ_prob_pred_sum |>
   labs(x = "Parameter Estimate", y = "") + 
   # Simple theme
   theme_bw() +
-  scale_x_continuous(breaks = c(0.25, 0.75)) +
+  scale_x_continuous(breaks = c(0, 0.25, 0.75)) +
   # Edit theme
   theme(
     # legend.position = "none",

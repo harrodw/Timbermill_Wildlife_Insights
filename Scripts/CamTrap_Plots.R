@@ -18,7 +18,7 @@ library(suncalc)
 rm(list = ls())
 
 # Set Working Directory
-wd <- "/home/will/NCSU/R_Code/Wildlife_Insights_Data_Management/Data"
+wd <- "/home/will/NCSU/R_Code/Timbermill_Wildlife_Insights/Data"
 
 # Directory for figures
 fig_dir <- "/home/will/NCSU/Figures"

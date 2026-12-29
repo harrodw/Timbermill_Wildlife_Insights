@@ -18,7 +18,7 @@ library(MCMCvis)
 rm(list = ls())
 
 # Set Working Directory
-wd <- "/home/will/NCSU/R_Code/Wildlife_Insights_Data_Management/Data"
+wd <- "/home/will/NCSU/R_Code/Timbermill_Wildlife_Insights/Data"
 
 # View file names
 basename(dir_ls(wd))
@@ -30,6 +30,7 @@ glimpse(ahdrift_dat_raw)
 
 # Clean the data for spOccupancy
 ahdrift_dat_spOcc <-  ahdrift_dat_raw |> 
+  filter(Settings == "MC1S") |> 
   # Clean the Spcies Names
   mutate(
     Common.Name = str_replace_all(Common.Name, " ", "."),
@@ -56,10 +57,14 @@ glimpse(ahdrift_dat_spOcc)
 
 # 2.1) Prepare the detection matrix --------------------------------------------
 
-# List of species 
-sp_ls <-  ahdrift_dat_spOcc |>
-  filter(Common.Name != "No.Detections") |> 
-  distinct(Common.Name) |> 
+# Minimum number of detections for modeling
+sp_count <- ahdrift_dat_spOcc |> count(Common.Name) |> arrange(-n) 
+sp_count |> print( n = Inf)
+min_dct <- 3
+
+# List of common species
+sp_ls <- sp_count |> 
+  filter(n >= min_dct & Common.Name != "No.Detections") |> 
   arrange(Common.Name) |> 
   pull(Common.Name)
 sp_ls
@@ -266,10 +271,14 @@ ahdrifft_occ_mod1 <- msPGOcc(
   n.omp.threads = 4
 )
 
+# Assign the correct species names to the output
+
 # Make sure all is good
 summary(ahdrifft_occ_mod1)
 
-# Save the Model summary
+
+# Save the Model summary and the species list
+tibble(Common.Name = sp_ls) |> write_csv(path(wd, "spocc_sp_ls.csv"))
 saveRDS(ahdrifft_occ_mod1, path(mcmc_dir, "ahdrifft_occ_mod1.rds"))
 
 ################################################################################
@@ -290,7 +299,6 @@ summary(ahdrifft_occ_mod1)
 
 # Traceplots 
 plot(ahdrifft_occ_mod1, 'beta', density = FALSE) 
-
 
 # Are R-hat values good?
 summary(ahdrifft_occ_mod1)
